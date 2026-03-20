@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import type { ResultItem } from '@/types/result.d.ts'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import Badge from '@/components/ui/badge/Badge.vue'
+import { ExternalLink, TrendingUp, TrendingDown, Info, User, Clock, CheckCircle2, XCircle, AlertCircle } from 'lucide-vue-next'
+
+interface Props {
+  item: ResultItem
+}
+
+const props = defineProps<Props>()
+
+const info = props.item.商品信息
+const seller = props.item.卖家信息
+const ai = props.item.ai_analysis
+const priceInsight = props.item.price_insight
+
+const isRecommended = ai?.is_recommended === true
+const recommendationStatus = computed(() => {
+  if (ai?.is_recommended === true) return { label: '强烈推荐', color: 'bg-emerald-500', icon: CheckCircle2, text: 'text-emerald-600', bg: 'bg-emerald-50' }
+  if (ai?.is_recommended === false) return { label: '不建议购买', color: 'bg-rose-500', icon: XCircle, text: 'text-rose-600', bg: 'bg-rose-50' }
+  return { label: '待观察', color: 'bg-amber-500', icon: AlertCircle, text: 'text-amber-600', bg: 'bg-amber-50' }
+})
+
+const imageUrl = info.商品图片列表?.[0] || info.商品主图链接 || ''
+const crawlTime = props.item.爬取时间
+  ? new Date(props.item.爬取时间).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  : '未知'
+const matchScore = ai?.value_score ?? 0
+
+const expanded = ref(false)
+</script>
+
+<template>
+  <Card class="group flex flex-col h-full border-none shadow-glass hover:shadow-card-hover transition-all duration-300 rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm">
+    <!-- Image Header -->
+    <div class="relative aspect-[4/3] overflow-hidden">
+      <div class="absolute inset-0 bg-slate-200 animate-pulse" v-if="!imageUrl"></div>
+      <img
+        v-else
+        :src="imageUrl"
+        :alt="info.商品标题"
+        class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+        loading="lazy"
+      />
+      <!-- Overlays -->
+      <div class="absolute top-3 left-3 flex gap-2">
+        <Badge v-if="isRecommended" variant="default" class="bg-emerald-500/90 backdrop-blur-md border-none shadow-sm">
+          精选
+        </Badge>
+      </div>
+      <div class="absolute top-3 right-3">
+         <div class="p-1.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+            <ExternalLink class="w-4 h-4" />
+         </div>
+      </div>
+    </div>
+
+    <CardHeader class="p-4 pb-2">
+      <div class="flex justify-between items-start gap-3">
+        <CardTitle class="text-base font-semibold text-slate-800 line-clamp-2 leading-snug flex-grow h-10">
+          <a :href="info.商品链接" target="_blank" rel="noopener noreferrer" class="hover:text-primary transition-colors">
+            {{ info.商品标题 }}
+          </a>
+        </CardTitle>
+      </div>
+      <div class="flex items-baseline gap-1 mt-2">
+        <span class="text-2xl font-bold text-rose-600 tracking-tight">{{ info.当前售价 }}</span>
+        <span v-if="info['商品原价']" class="text-xs text-slate-400 line-through mb-1">{{ info['商品原价'] }}</span>
+      </div>
+    </CardHeader>
+
+    <CardContent class="p-4 pt-2 flex-grow">
+      <!-- AI Insight Section -->
+      <div class="rounded-xl p-3 border border-slate-100" :class="recommendationStatus.bg">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <component :is="recommendationStatus.icon" class="w-4 h-4" :class="recommendationStatus.text" />
+            <span class="text-sm font-bold" :class="recommendationStatus.text">{{ recommendationStatus.label }}</span>
+          </div>
+          <div class="flex items-center gap-1">
+             <span class="text-[10px] font-medium uppercase tracking-wider text-slate-400">AI Match</span>
+             <span class="text-sm font-black" :class="recommendationStatus.text">{{ matchScore }}%</span>
+          </div>
+        </div>
+        
+        <div class="w-full h-1.5 bg-white/50 rounded-full overflow-hidden mb-3">
+          <div 
+            class="h-full transition-all duration-1000 ease-out rounded-full" 
+            :class="recommendationStatus.color"
+            :style="{ width: `${matchScore}%` }"
+          ></div>
+        </div>
+
+        <p class="text-xs leading-relaxed text-slate-600" :class="{ 'line-clamp-2': !expanded }">
+           {{ ai?.reason || 'AI 正在分析该商品的潜在价值...' }}
+        </p>
+        
+        <button 
+          v-if="ai?.reason && ai.reason.length > 50"
+          @click="expanded = !expanded" 
+          class="mt-1 text-[10px] font-bold uppercase text-primary/70 hover:text-primary transition-colors flex items-center gap-1"
+        >
+          {{ expanded ? '收起详情' : '阅读完整理由' }}
+          <Info class="w-3 h-3" />
+        </button>
+      </div>
+
+      <!-- Price Stats Grid -->
+      <div v-if="priceInsight?.observation_count" class="mt-4 grid grid-cols-2 gap-3">
+        <div class="bg-slate-50/50 p-2.5 rounded-xl border border-slate-100/50 group/stat">
+          <div class="flex items-center gap-1.5 text-[10px] font-medium text-slate-400 mb-1">
+            <TrendingUp class="w-3 h-3" /> 市场均价
+          </div>
+          <div class="text-sm font-bold text-slate-700">
+            {{ priceInsight.market_avg_price ? `¥${priceInsight.market_avg_price}` : '—' }}
+          </div>
+        </div>
+        <div class="bg-slate-50/50 p-2.5 rounded-xl border border-slate-100/50">
+          <div class="flex items-center gap-1.5 text-[10px] font-medium text-slate-400 mb-1">
+            <TrendingDown class="w-3 h-3" /> 历史低位
+          </div>
+          <div class="text-sm font-bold text-slate-700">
+            {{ priceInsight.min_price ? `¥${priceInsight.min_price}` : '—' }}
+          </div>
+        </div>
+      </div>
+    </CardContent>
+
+    <CardFooter class="px-4 py-3 bg-slate-50/30 border-t border-slate-100/60 flex items-center justify-between text-[10px]">
+      <div class="flex items-center gap-3 text-slate-400">
+        <div class="flex items-center gap-1">
+          <User class="w-3 h-3" />
+          <span class="truncate max-w-[60px]">{{ seller.卖家昵称 || info.卖家昵称 || '匿名' }}</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <Clock class="w-3 h-3" />
+          <span>{{ crawlTime }}</span>
+        </div>
+      </div>
+      <a :href="info.商品链接" target="_blank" class="flex items-center gap-1 text-primary font-bold hover:gap-1.5 transition-all">
+        详情 <ExternalLink class="w-3 h-3" />
+      </a>
+    </CardFooter>
+  </Card>
+</template>
